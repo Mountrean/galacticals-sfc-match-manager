@@ -17,6 +17,10 @@
 @media(max-width:560px){.wrap{padding:0 0 88px}.hero{margin:0;padding:0 6px;min-height:62px}.welcome-title{font-size:16px}.competition-bar{padding:13px 16px 10px;gap:8px}.competition-chip{padding:0 14px;min-height:42px;font-size:15px}.competition-menu{flex-basis:44px;width:44px}.statusline{padding:0 19px}.tabs{margin:0 12px 10px;gap:0;padding:4px;border-radius:13px;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.season-chip{padding:11px 11px;margin-right:5px;font-size:14px}.tabs button{font-size:14px;padding:11px 6px}.panel{margin-left:0;margin-right:0}.tablewrap{overflow-x:hidden}#standings thead th{padding:12px 1px;font-size:12px}#standings thead th:first-child{padding-left:17px;font-size:16px}#standings col:nth-child(1){width:7%!important}#standings col:nth-child(2){width:31%!important}#standings col:nth-child(3),#standings col:nth-child(4),#standings col:nth-child(5),#standings col:nth-child(6){width:6.5%!important}#standings col:nth-child(7){width:17%!important}#standings col:nth-child(8){width:19%!important}#standings tbody tr{height:67px}#standings td{padding:8px 1px;font-size:12px}#standings td:first-child{width:25px;padding-left:13px;font-size:13px}#standings td:nth-child(2){padding-left:2px}#standings td:last-child{font-size:13px}.club-cell{gap:6px}.club-mark{flex-basis:29px;width:29px;height:29px;font-size:9px}.club-name{font-size:13px}.bottom-nav{height:70px}.bottom-nav span{font-size:9px}.match{align-items:flex-start}.score{font-size:19px}#squads .tablewrap{overflow-x:auto}#teamFilters{overflow-x:auto;scrollbar-width:none}#teamFilters button{white-space:nowrap}}
 @media(max-width:390px){.hero button{font-size:15px;padding-left:8px;padding-right:8px}.competition-chip{font-size:13px;padding:0 10px}.season-chip{padding-left:9px;padding-right:9px;font-size:12px}.tabs button{font-size:12px;padding-left:4px;padding-right:4px}#standings thead th{font-size:10px}#standings thead th:first-child{font-size:14px}#standings td{font-size:10px}#standings td:last-child{font-size:12px}.club-name{font-size:12px}.club-mark{flex-basis:25px;width:25px;height:25px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+/* Preserve the original card layout inside the Admin page only. */
+#admin.panel,#admin .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:0 0 16px;box-shadow:0 3px 12px #10294a0a}
+#admin.panel h2,#admin.panel>.sub,#admin .panel h2,#admin .panel>.sub,#admin .sub{position:static;width:auto;height:auto;padding:0;margin:0 0 13px;overflow:visible;clip:auto;white-space:normal;border:0;color:var(--muted);font-size:13px}
+#admin.panel h2,#admin .panel h2{color:#172b40;font-size:20px;font-weight:700}
 </style>
 </head>
 <body>
@@ -336,3 +340,4 @@ if("serviceWorker" in navigator && location.protocol.startsWith("http")){
 }
 </script>
 </body></html>
+
