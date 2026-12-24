@@ -86,9 +86,10 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, 
     detectSessionInUrl: true
   }
 });
-let isAdmin=false, currentUser=null, allPlayers=[], allMatches=[], allScorers=[], activeTeam="All", activeSeason="2026/2027";
+let isAdmin=false, adminView=false, currentUser=null, allPlayers=[], allMatches=[], allScorers=[], activeTeam="All", activeSeason="2026/2027";
 const teams=["Yasin FC","Hama FC","Kai FC"];
 const $=id=>document.getElementById(id);
+const canManage=()=>isAdmin&&adminView;
 function message(text,type=""){const m=$("message");m.textContent=text;m.className="notice"+(type?" "+type:"");m.classList.remove("hidden");}
 function clearMessage(){$("message").classList.add("hidden");}
 function setStatus(t){$("connectionStatus").textContent=t;}
@@ -100,13 +101,13 @@ function showTab(tab,source){
     const key=source&&button.dataset.navGroup===source.dataset.navGroup?source.dataset.navKey:defaults[button.dataset.navGroup]?.[tab];
     button.classList.toggle("active",button.dataset.navKey===key);
   });
-  modeMenu.querySelectorAll("[data-mode]").forEach(button=>button.setAttribute("aria-checked",String((tab==="admin"?"admin":"public")===button.dataset.mode)));
+  modeMenu.querySelectorAll("[data-mode]").forEach(button=>button.setAttribute("aria-checked",String((adminView?"admin":"public")===button.dataset.mode)));
 }
 document.querySelectorAll("[data-nav-group][data-tab]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.teamView==="all"){activeTeam="All";document.querySelectorAll("#teamFilters button").forEach(x=>x.classList.toggle("active",x.dataset.team==="All"));renderPlayers();}showTab(b.dataset.tab,b);}));
 function closeMenu(button,menu){menu.hidden=true;button.setAttribute("aria-expanded","false");}
 const modeMenuButton=$("modeMenuButton"),modeMenu=$("modeMenu");
 modeMenuButton.addEventListener("click",()=>{const opening=modeMenu.hidden;document.querySelectorAll(".menu-popover").forEach(menu=>menu.hidden=true);document.querySelectorAll(".menu-trigger,.season-chip").forEach(button=>button.setAttribute("aria-expanded","false"));modeMenu.hidden=!opening;modeMenuButton.setAttribute("aria-expanded",String(opening));});
-modeMenu.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",()=>{modeMenu.querySelectorAll("[data-mode]").forEach(choice=>choice.setAttribute("aria-checked",String(choice===button)));closeMenu(modeMenuButton,modeMenu);if(button.dataset.mode==="admin")showTab("admin");else showTab("standings");}));
+modeMenu.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",()=>{adminView=button.dataset.mode==="admin";modeMenu.querySelectorAll("[data-mode]").forEach(choice=>choice.setAttribute("aria-checked",String(choice===button)));closeMenu(modeMenuButton,modeMenu);showTab(adminView?"admin":"standings");renderResults();renderPlayers();}));
 const seasonMenuButton=$("seasonMenuButton"),seasonMenu=$("seasonMenu");
 function updateSeasonMenu(){seasonMenu.querySelectorAll("[data-season]").forEach(button=>button.setAttribute("aria-checked",String(button.dataset.season===activeSeason)));seasonMenuButton.textContent=activeSeason==="2026/2027"?"26/27 ▾":"2027/2028 ▾";}
 seasonMenuButton.addEventListener("click",()=>{const opening=seasonMenu.hidden;document.querySelectorAll(".menu-popover").forEach(menu=>menu.hidden=true);modeMenuButton.setAttribute("aria-expanded","false");seasonMenu.hidden=!opening;seasonMenuButton.setAttribute("aria-expanded",String(opening));});
@@ -127,15 +128,15 @@ function renderResults(){
    const scorers=allScorers.filter(s=>String(s.match_id)===String(m.id));
    const homeScorers=scorers.filter(s=>s.team===m.home_team).map(s=>`${esc(s.player_name)}${Number(s.goals)>1?" ("+Number(s.goals)+")":""}`);
    const awayScorers=scorers.filter(s=>s.team===m.away_team).map(s=>`${esc(s.player_name)}${Number(s.goals)>1?" ("+Number(s.goals)+")":""}`);
-   return `<div class="match"><div style="flex:1;min-width:0"><strong>${esc(m.home_team)} vs ${esc(m.away_team)}</strong><div class="sub">${esc(m.date||"Date not set")}${m.notes?" · "+esc(m.notes):""}</div><div class="sub" style="margin-top:6px"><strong>${esc(m.home_team)}:</strong> ${homeScorers.length?homeScorers.join(", "):"No goalscorers recorded"}<br><strong>${esc(m.away_team)}:</strong> ${awayScorers.length?awayScorers.join(", "):"No goalscorers recorded"}</div></div><div class="score">${m.home_score} – ${m.away_score}</div>${isAdmin?`<button class="btn smallbtn" data-delete-match="${m.id}">Delete</button>`:""}</div>`;
+    return `<div class="match"><div style="flex:1;min-width:0"><strong>${esc(m.home_team)} vs ${esc(m.away_team)}</strong><div class="sub">${esc(m.date||"Date not set")}${m.notes?" · "+esc(m.notes):""}</div><div class="sub" style="margin-top:6px"><strong>${esc(m.home_team)}:</strong> ${homeScorers.length?homeScorers.join(", "):"No goalscorers recorded"}<br><strong>${esc(m.away_team)}:</strong> ${awayScorers.length?awayScorers.join(", "):"No goalscorers recorded"}</div></div><div class="score">${m.home_score} – ${m.away_score}</div>${canManage()?`<button class="btn smallbtn" data-delete-match="${m.id}">Delete</button>`:""}</div>`;
  }).join("");
  list.querySelectorAll("[data-delete-match]").forEach(b=>b.addEventListener("click",()=>deleteMatch(b.dataset.deleteMatch)));
 }
 function renderPlayers(){
 const list=allPlayers.filter(p=>activeTeam==="All"||p.team===activeTeam).sort((a,b)=>a.team.localeCompare(b.team)||a.name.localeCompare(b.name));
-$("actionHead").classList.toggle("hidden",!isAdmin);
+ $("actionHead").classList.toggle("hidden",!canManage());
 if(!list.length){$("playersBody").innerHTML='<tr><td colspan="5" class="empty">No players found in the database yet.</td></tr>';return;}
-$("playersBody").innerHTML=list.map(p=>`<tr><td data-label="Player"><strong>${esc(p.name)}</strong></td><td data-label="Team">${esc(p.team)}</td><td data-label="Position">${esc(p.position||"—")}</td><td data-label="Status"><span class="badge ${esc(p.status||"PENDING")}">${esc(p.status||"PENDING")}</span></td>${isAdmin?`<td data-label="Admin actions"><select data-status="${esc(p.id)}" aria-label="Status for ${esc(p.name)}"><option ${p.status==="FIT"?"selected":""}>FIT</option><option ${p.status==="UNAVAILABLE"?"selected":""}>UNAVAILABLE</option><option ${p.status==="INJURED"?"selected":""}>INJURED</option><option ${p.status==="PENDING"?"selected":""}>PENDING</option></select><div><button class="btn smallbtn" data-save-status="${esc(p.id)}">Save status</button> <button class="btn smallbtn" data-delete-player="${esc(p.id)}" style="background:#9a2020">Delete</button></div></td>`:""}</tr>`).join("");
+ $("playersBody").innerHTML=list.map(p=>`<tr><td data-label="Player"><strong>${esc(p.name)}</strong></td><td data-label="Team">${esc(p.team)}</td><td data-label="Position">${esc(p.position||"—")}</td><td data-label="Status"><span class="badge ${esc(p.status||"PENDING")}">${esc(p.status||"PENDING")}</span></td>${canManage()?`<td data-label="Admin actions"><select data-status="${esc(p.id)}" aria-label="Status for ${esc(p.name)}"><option ${p.status==="FIT"?"selected":""}>FIT</option><option ${p.status==="UNAVAILABLE"?"selected":""}>UNAVAILABLE</option><option ${p.status==="INJURED"?"selected":""}>INJURED</option><option ${p.status==="PENDING"?"selected":""}>PENDING</option></select><div><button class="btn smallbtn" data-save-status="${esc(p.id)}">Save status</button> <button class="btn smallbtn" data-delete-player="${esc(p.id)}" style="background:#9a2020">Delete</button></div></td>`:""}</tr>`).join("");
 $("playersBody").querySelectorAll("[data-save-status]").forEach(b=>b.addEventListener("click",()=>updateStatus(b.dataset.saveStatus)));
 $("playersBody").querySelectorAll("[data-delete-player]").forEach(b=>b.addEventListener("click",()=>deletePlayer(b.dataset.deletePlayer)));
 }
@@ -148,7 +149,7 @@ async function loadData(){
 setStatus("Loading shared league data…");
 const [p,m,s]=await Promise.all([db.from("players").select("*").order("name"),db.from("matches").select("*").order("date",{ascending:false}),db.from("scorers").select("*")]);
 if(p.error||m.error||s.error){setStatus("Database connection needs attention.");message("Could not load shared data. Check that the Supabase URL/key are correct and that the database tables and public read policies are set up. Details: "+[p.error,m.error,s.error].filter(Boolean).map(e=>e.message).join(" · "),"bad");return;}
-allPlayers=p.data||[];allMatches=(m.data||[]).filter(match=>(match.season||"2026/2027")===activeSeason);const visibleMatchIds=new Set(allMatches.map(match=>String(match.id)));allScorers=(s.data||[]).filter(scorer=>visibleMatchIds.has(String(scorer.match_id)));computeStandings();renderResults();renderPlayers();renderScorers();setStatus("Connected · "+activeSeason+" data loaded"+(isAdmin?" · Administrator signed in":" · Public view"));
+ allPlayers=p.data||[];allMatches=(m.data||[]).filter(match=>(match.season||"2026/2027")===activeSeason);const visibleMatchIds=new Set(allMatches.map(match=>String(match.id)));allScorers=(s.data||[]).filter(scorer=>visibleMatchIds.has(String(scorer.match_id)));computeStandings();renderResults();renderPlayers();renderScorers();setStatus("Connected · "+activeSeason+" data loaded"+(canManage()?" · Administrator signed in":" · Public view"));
 }
 
 let adminCheckRun = 0;
@@ -176,7 +177,8 @@ async function checkAdmin(userFromAuthEvent){
   if (run !== adminCheckRun) return;
   isAdmin = nextIsAdmin;
 
-  $("rolePill").textContent = isAdmin ? "ADMIN MODE" : "PUBLIC VIEW";
+  const rolePill=$("rolePill");
+  if(rolePill) rolePill.textContent=canManage()?"ADMIN MODE":adminView?"ADMIN SIGN IN":"PUBLIC VIEW";
   $("loginBox").classList.toggle("hidden", !!user);
   $("adminBox").classList.toggle("hidden", !isAdmin);
 
@@ -198,8 +200,9 @@ async function checkAdmin(userFromAuthEvent){
 }
 $("loginBtn").addEventListener("click",async()=>{clearMessage();const email=$("email").value.trim(),password=$("password").value;if(!email||!password){message("Enter your admin email and password.","bad");return;}const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message("Sign-in failed: "+error.message,"bad");return;}await checkAdmin(data?.user);if(isAdmin)message("Administrator login successful.","good");});
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();isAdmin=false;await checkAdmin();message("You have signed out.","good");});
-async function updateStatus(id){const sel=$("playersBody").querySelector(`[data-status="${CSS.escape(id)}"]`);if(!sel)return;const {error}=await db.from("players").update({status:sel.value}).eq("id",id);if(error){message("Could not update player status: "+error.message,"bad");return;}message("Player status updated.","good");await loadData();}
+async function updateStatus(id){if(!canManage())return;const sel=$("playersBody").querySelector(`[data-status="${CSS.escape(id)}"]`);if(!sel)return;const {error}=await db.from("players").update({status:sel.value}).eq("id",id);if(error){message("Could not update player status: "+error.message,"bad");return;}message("Player status updated.","good");await loadData();}
 function startEditPlayer(id){
+if(!canManage()){message("Choose Admin from the menu to manage players.","bad");return;}
 const player=allPlayers.find(p=>String(p.id)===String(id));
 if(!player){message("Could not find that player. Refresh the page and try again.","bad");return;}
 $("editPlayerId").value=player.id;
@@ -213,7 +216,7 @@ $("editPlayerName").focus();
 function cancelPlayerEdit(){$("editPlayerPanel").classList.add("hidden");$("editPlayerId").value="";}
 $("cancelPlayerEditBtn").addEventListener("click",cancelPlayerEdit);
 $("savePlayerEditBtn").addEventListener("click",async()=>{
-if(!isAdmin){message("Administrator access is required to edit players.","bad");return;}
+if(!canManage()){message("Administrator access is required to edit players.","bad");return;}
 const id=$("editPlayerId").value;
 const name=$("editPlayerName").value.trim();
 const team=$("editPlayerTeam").value;
@@ -229,7 +232,7 @@ if(error){message("Could not update player: "+error.message,"bad");return;}
 cancelPlayerEdit();message("Player details updated successfully.","good");await loadData();
 });
 async function deletePlayer(id){
-if(!isAdmin){message("Administrator access is required to delete players.","bad");return;}
+if(!canManage()){message("Administrator access is required to delete players.","bad");return;}
 const player=allPlayers.find(p=>String(p.id)===String(id));
 if(!player){message("Could not find that player. Refresh the page and try again.","bad");return;}
 if(!confirm("Delete "+player.name+" from "+player.team+"? This removes the player from the squad list. Existing goalscorer history will remain. This cannot be undone here."))return;
@@ -238,10 +241,11 @@ if(error){message("Could not delete player: "+error.message,"bad");return;}
 if($("editPlayerId").value===String(id))cancelPlayerEdit();
 message(player.name+" was deleted from the squad.","good");await loadData();
 }
-$("addPlayerBtn").addEventListener("click",async()=>{const name=$("playerName").value.trim(),team=$("playerTeam").value,position=$("playerPosition").value.trim(),status=$("playerStatus").value;if(!name){message("Enter the player's name.","bad");return;}const {error}=await db.from("players").insert({name,team,position,status});if(error){message("Could not add player: "+error.message,"bad");return;}["playerName","playerPosition"].forEach(id=>$(id).value="");message("Player added to the shared database.","good");await loadData();});
+$("addPlayerBtn").addEventListener("click",async()=>{if(!canManage()){message("Administrator access is required to add players.","bad");return;}const name=$("playerName").value.trim(),team=$("playerTeam").value,position=$("playerPosition").value.trim(),status=$("playerStatus").value;if(!name){message("Enter the player's name.","bad");return;}const {error}=await db.from("players").insert({name,team,position,status});if(error){message("Could not add player: "+error.message,"bad");return;}["playerName","playerPosition"].forEach(id=>$(id).value="");message("Player added to the shared database.","good");await loadData();});
 let scorerEntryCount=0;
 function selectedMatchTeams(){return [$("homeTeam").value,$("awayTeam").value];}
 function renderScorerEntry(){
+ if(!canManage())return;
  const container=$("scorerEntries");
  const teamsNow=selectedMatchTeams();
  const row=document.createElement("div");
@@ -288,7 +292,7 @@ $("addScorerBtn").addEventListener("click",renderScorerEntry);
 $("homeTeam").addEventListener("change",refreshScorerDropdowns);
 $("awayTeam").addEventListener("change",refreshScorerDropdowns);
 $("saveMatchBtn").addEventListener("click",async()=>{
- if(!isAdmin){message("Administrator access is required to save match results.","bad");return;}
+ if(!canManage()){message("Administrator access is required to save match results.","bad");return;}
  const date=$("matchDate").value,home_team=$("homeTeam").value,away_team=$("awayTeam").value;
  const homeRaw=$("homeScore").value,awayRaw=$("awayScore").value;
  const home_score=Number(homeRaw),away_score=Number(awayRaw),notes=$("matchNotes").value.trim();
@@ -315,7 +319,7 @@ $("saveMatchBtn").addEventListener("click",async()=>{
  $("matchNotes").value="";$("scorerEntries").innerHTML="";button.disabled=false;button.textContent="Save match";
  message("Match result and goalscorers saved to the shared league database.","good");await loadData();
 });
-async function deleteMatch(id){if(!confirm("Delete this match and its linked goalscorer records?"))return;const {error}=await db.from("matches").delete().eq("id",id);if(error){message("Could not delete match: "+error.message,"bad");return;}message("Match deleted.","good");await loadData();}
+async function deleteMatch(id){if(!canManage()){message("Administrator access is required to delete matches.","bad");return;}if(!confirm("Delete this match and its linked goalscorer records?"))return;const {error}=await db.from("matches").delete().eq("id",id);if(error){message("Could not delete match: "+error.message,"bad");return;}message("Match deleted.","good");await loadData();}
 db.auth.onAuthStateChange((event, session)=>{
   // Avoid making Supabase requests inside its auth callback. Also avoid
   // rerunning the admin RPC for every token refresh.
