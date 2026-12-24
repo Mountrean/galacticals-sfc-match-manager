@@ -107,7 +107,26 @@ document.querySelectorAll("[data-nav-group][data-tab]").forEach(b=>b.addEventLis
 function closeMenu(button,menu){menu.hidden=true;button.setAttribute("aria-expanded","false");}
 const modeMenuButton=$("modeMenuButton"),modeMenu=$("modeMenu");
 modeMenuButton.addEventListener("click",()=>{const opening=modeMenu.hidden;document.querySelectorAll(".menu-popover").forEach(menu=>menu.hidden=true);document.querySelectorAll(".menu-trigger,.season-chip").forEach(button=>button.setAttribute("aria-expanded","false"));modeMenu.hidden=!opening;modeMenuButton.setAttribute("aria-expanded",String(opening));});
-modeMenu.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",()=>{adminView=button.dataset.mode==="admin";modeMenu.querySelectorAll("[data-mode]").forEach(choice=>choice.setAttribute("aria-checked",String(choice===button)));closeMenu(modeMenuButton,modeMenu);showTab(adminView?"admin":"standings");renderResults();renderPlayers();}));
+async function signOutToPublic(){
+ const {error}=await db.auth.signOut();
+ if(error){message("Could not sign out: "+error.message,"bad");return;}
+ isAdmin=false;currentUser=null;adminView=false;
+ $("loginBox").classList.remove("hidden");
+ $("adminBox").classList.add("hidden");
+ showTab("standings");
+ renderResults();renderPlayers();
+ await loadData();
+ message("You have signed out and returned to Public View.","good");
+}
+modeMenu.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",async()=>{
+ const choosingAdmin=button.dataset.mode==="admin";
+ closeMenu(modeMenuButton,modeMenu);
+ if(!choosingAdmin&&isAdmin){await signOutToPublic();return;}
+ adminView=choosingAdmin;
+ modeMenu.querySelectorAll("[data-mode]").forEach(choice=>choice.setAttribute("aria-checked",String(choice===button)));
+ showTab(adminView?"admin":"standings");
+ renderResults();renderPlayers();
+}));
 const seasonMenuButton=$("seasonMenuButton"),seasonMenu=$("seasonMenu");
 function updateSeasonMenu(){seasonMenu.querySelectorAll("[data-season]").forEach(button=>button.setAttribute("aria-checked",String(button.dataset.season===activeSeason)));seasonMenuButton.textContent=activeSeason==="2026/2027"?"26/27 ▾":"2027/2028 ▾";}
 seasonMenuButton.addEventListener("click",()=>{const opening=seasonMenu.hidden;document.querySelectorAll(".menu-popover").forEach(menu=>menu.hidden=true);modeMenuButton.setAttribute("aria-expanded","false");seasonMenu.hidden=!opening;seasonMenuButton.setAttribute("aria-expanded",String(opening));});
@@ -199,7 +218,7 @@ async function checkAdmin(userFromAuthEvent){
   await loadData();
 }
 $("loginBtn").addEventListener("click",async()=>{clearMessage();const email=$("email").value.trim(),password=$("password").value;if(!email||!password){message("Enter your admin email and password.","bad");return;}const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message("Sign-in failed: "+error.message,"bad");return;}await checkAdmin(data?.user);if(isAdmin)message("Administrator login successful.","good");});
-$("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();isAdmin=false;await checkAdmin();message("You have signed out.","good");});
+$("logoutBtn").addEventListener("click",signOutToPublic);
 async function updateStatus(id){if(!canManage())return;const sel=$("playersBody").querySelector(`[data-status="${CSS.escape(id)}"]`);if(!sel)return;const {error}=await db.from("players").update({status:sel.value}).eq("id",id);if(error){message("Could not update player status: "+error.message,"bad");return;}message("Player status updated.","good");await loadData();}
 function startEditPlayer(id){
 if(!canManage()){message("Choose Admin from the menu to manage players.","bad");return;}
